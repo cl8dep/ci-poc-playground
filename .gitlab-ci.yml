@@ -14,7 +14,12 @@ include:
 gen:
   stage: build
   script:
-    - printf 'child-job:\n  image: alpine:3.20\n  script: [echo "child got FROM_PARENT=$FROM_PARENT"]\n' > child.yml
+    - |
+      cat > child.yml <<'YML'
+      child-job:
+        image: alpine:3.20
+        script: [echo "child got FROM_PARENT=$FROM_PARENT"]
+      YML
   artifacts:
     paths: [child.yml]
 
