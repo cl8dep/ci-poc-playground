@@ -6,7 +6,7 @@ test:flaky:
   stage: test
   script:
     - for i in $(seq 1 20); do echo "case $i ok"; sleep 0.2; done
-    - printf '\033[31mcase 21 FAILED: expected 42, got 41\033[0m\n'
+    - "printf '\\033[31mcase 21 FAILED: expected 42, got 41\\033[0m\\n'"
     - exit 3
   after_script:
     - echo "collecting failure artifacts (after_script runs even on failure)"
