@@ -16,6 +16,9 @@ test:
   before_script:
     - echo preparando
   script:
-    - echo "tests ok"
+    - echo "tests fail"; exit 1
   after_script:
     - echo limpieza
+deploy:
+  stage: test
+  script: [echo never]
