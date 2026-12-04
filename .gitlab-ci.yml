@@ -1,104 +1,91 @@
-# Full pipeline: 6 stages, several jobs per stage, templates, images, colors and long logs.
-stages: [lint, build, test, security, package, deploy]
+stages: [build, test, deploy]
 
-image: alpine:3.20
+default:
+  image: alpine:3.20
 
-variables:
-  APP_NAME: playground
-  LOG_LEVEL: info
+include:
+  - project: cl8dep/ci-poc-playground
+    ref: feature/keywords
+    file: ci/lib.yml
+    inputs:
+      greeting: holamundo
+      copies: 2
 
-before_script:
-  - echo "pipeline $CI_PIPELINE_ID, job $CI_JOB_NAME on $CI_COMMIT_REF_NAME"
-
-.colors: &colors
-  - printf '\033[32mgreen\033[0m \033[31mred\033[0m \033[33myellow\033[0m \033[34mblue\033[0m \033[1;35mbold magenta\033[0m\n'
-
-.quiet: &quiet
-  before_script: []
-
-lint:yaml:
-  stage: lint
-  script:
-    - *colors
-    - echo "yaml looks fine"
-
-lint:shell:
-  stage: lint
-  <<: *quiet
-  script: echo "shellcheck passed (no global before_script here)"
-
-build:go:
+gen:
   stage: build
-  image: golang:1.23-alpine
   script:
-    - go version
-    - mkdir -p /tmp/app && cd /tmp/app && go mod init demo
-    - printf 'package main\nimport "fmt"\nfunc main() { fmt.Println("hello from go") }\n' > /tmp/app/main.go
-    - cd /tmp/app && go run .
+    - printf 'child-job:\n  image: alpine:3.20\n  script: [echo "child got FROM_PARENT=$FROM_PARENT"]\n' > child.yml
+  artifacts:
+    paths: [child.yml]
 
-build:node:
+matrix:
   stage: build
-  image: node:22-alpine
-  script:
-    - node --version
-    - "node -e 'console.log(JSON.stringify({ ok: true, items: [1, 2, 3] }, null, 2))'"
+  parallel:
+    matrix:
+      - OS: [alpine, debian]
+        V: ["1", "2"]
+  script: echo "matrix $OS $V ($CI_NODE_INDEX/$CI_NODE_TOTAL)"
 
-build:python:
+flaky:
   stage: build
-  image: python:3.12-alpine
+  retry:
+    max: 1
+    when: script_failure
+  allow_failure: true
   script:
-    - |
-      python - <<'PY'
-      import json, platform
-      print(json.dumps({"python": platform.python_version(), "ok": True}))
-      PY
+    - echo "failing on purpose, attempt by job $CI_JOB_ID"
+    - exit 1
 
-test:unit:
+cached:
   stage: test
+  cache:
+    key:
+      files: [deps.lock]
+      prefix: deps
+    paths: [.cache/]
   script:
-    - for i in $(seq 1 30); do echo "✔ test case $i passed"; sleep 0.3; done
+    - mkdir -p .cache && ls .cache && date > .cache/stamp
 
-test:long-log:
+src-changed:
   stage: test
-  script:
-    - seq 1 3000 | sed 's/^/log line /'
+  rules:
+    - changes: [src/**/*]
+  script: echo "src changed"
 
-test:wide-and-unicode:
+docs-only:
   stage: test
-  script:
-    - printf '%0.s=' $(seq 1 400); echo
-    - echo "unicode ñandú 日本語 emoji 🚀 ✅ ❌"
-    - echo "this line goes to stderr" >&2
+  rules:
+    - changes:
+        paths: [nothing/**]
+  script: echo "must not run"
 
-test:variables-and-masking:
+only-branches:
   stage: test
+  only: [branches]
+  except:
+    refs: [main]
+  needs: ["matrix: [alpine, 1]"]
+  script: echo "only/except says yes"
+
+only-main:
+  stage: test
+  only: [main]
+  script: echo "must not run"
+
+child:
+  stage: deploy
   variables:
-    LOG_LEVEL: debug
-    EXTRA: "with spaces & symbols"
-  script:
-    - echo "LOG_LEVEL=$LOG_LEVEL APP_NAME=$APP_NAME EXTRA=$EXTRA"
-    - echo "masked values below must show as [MASKED]"
-    - echo "job token $CI_JOB_TOKEN"
-    - echo "repo url $CI_REPOSITORY_URL"
+    FROM_PARENT: "yes"
+  trigger:
+    include:
+      - artifact: child.yml
+        job: gen
+    strategy: depend
 
-security:scan:
-  stage: security
-  script: echo "0 vulnerabilities found"
-  after_script:
-    - echo "uploading report"
-
-package:
-  stage: package
-  script:
-    - tar czf /tmp/app.tgz README
-    - ls -la /tmp/app.tgz
-
-deploy:staging:
+downstream:
   stage: deploy
-  script: echo "deploying $APP_NAME to staging"
-
-deploy:production:
-  stage: deploy
-  script:
-    - echo "deploying $APP_NAME to production"
-    - sleep 2
+  variables:
+    UPSTREAM_VAR: from-keywords
+  trigger:
+    project: cl8dep/ci-poc-playground
+    branch: feature/downstream

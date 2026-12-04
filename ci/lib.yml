@@ -1,0 +1,18 @@
+spec:
+  inputs:
+    greeting:
+      default: hello
+    copies:
+      type: number
+      default: 1
+    targets:
+      type: array
+      default: [a]
+---
+lib:greet:
+  stage: build
+  image: alpine:3.20
+  parallel: $[[ inputs.copies ]]
+  script:
+    - echo "$[[ inputs.greeting | truncate(0,4) ]] from node $CI_NODE_INDEX/$CI_NODE_TOTAL"
+    - echo "lib ok"
