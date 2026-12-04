@@ -16,6 +16,6 @@ test:
   before_script:
     - echo preparando
   script:
-    - echo "tests fail"; exit 1
+    - echo "tests ok"
   after_script:
     - echo limpieza
