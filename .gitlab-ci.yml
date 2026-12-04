@@ -1,104 +1,18 @@
-# Full pipeline: 6 stages, several jobs per stage, templates, images, colors and long logs.
-stages: [lint, build, test, security, package, deploy]
-
-image: alpine:3.20
-
-variables:
-  APP_NAME: playground
-  LOG_LEVEL: info
-
-before_script:
-  - echo "pipeline $CI_PIPELINE_ID, job $CI_JOB_NAME on $CI_COMMIT_REF_NAME"
-
-.colors: &colors
-  - printf '\033[32mgreen\033[0m \033[31mred\033[0m \033[33myellow\033[0m \033[34mblue\033[0m \033[1;35mbold magenta\033[0m\n'
-
-.quiet: &quiet
-  before_script: []
-
-lint:yaml:
-  stage: lint
-  script:
-    - *colors
-    - echo "yaml looks fine"
-
-lint:shell:
-  stage: lint
-  <<: *quiet
-  script: echo "shellcheck passed (no global before_script here)"
-
-build:go:
+stages: [build, test, deploy]
+build:
   stage: build
-  image: golang:1.23-alpine
-  script:
-    - go version
-    - mkdir -p /tmp/app && cd /tmp/app && go mod init demo
-    - printf 'package main\nimport "fmt"\nfunc main() { fmt.Println("hello from go") }\n' > /tmp/app/main.go
-    - cd /tmp/app && go run .
-
-build:node:
-  stage: build
-  image: node:22-alpine
-  script:
-    - node --version
-    - node -e 'console.log(JSON.stringify({ ok: true, items: [1, 2, 3] }, null, 2))'
-
-build:python:
-  stage: build
-  image: python:3.12-alpine
-  script:
-    - |
-      python - <<'PY'
-      import json, platform
-      print(json.dumps({"python": platform.python_version(), "ok": True}))
-      PY
-
-test:unit:
+  script: echo "built"
+test:flaky:
   stage: test
   script:
-    - for i in $(seq 1 30); do echo "✔ test case $i passed"; sleep 0.3; done
-
-test:long-log:
-  stage: test
-  script:
-    - seq 1 3000 | sed 's/^/log line /'
-
-test:wide-and-unicode:
-  stage: test
-  script:
-    - printf '%0.s=' $(seq 1 400); echo
-    - echo "unicode ñandú 日本語 emoji 🚀 ✅ ❌"
-    - echo "this line goes to stderr" >&2
-
-test:variables-and-masking:
-  stage: test
-  variables:
-    LOG_LEVEL: debug
-    EXTRA: "with spaces & symbols"
-  script:
-    - echo "LOG_LEVEL=$LOG_LEVEL APP_NAME=$APP_NAME EXTRA=$EXTRA"
-    - echo "masked values below must show as [MASKED]"
-    - echo "job token $CI_JOB_TOKEN"
-    - echo "repo url $CI_REPOSITORY_URL"
-
-security:scan:
-  stage: security
-  script: echo "0 vulnerabilities found"
+    - for i in $(seq 1 20); do echo "case $i ok"; sleep 0.2; done
+    - printf '\033[31mcase 21 FAILED: expected 42, got 41\033[0m\n'
+    - exit 3
   after_script:
-    - echo "uploading report"
-
-package:
-  stage: package
-  script:
-    - tar czf /tmp/app.tgz README
-    - ls -la /tmp/app.tgz
-
-deploy:staging:
+    - echo "collecting failure artifacts (after_script runs even on failure)"
+test:other:
+  stage: test
+  script: echo "never runs, the earlier job failed"
+deploy:
   stage: deploy
-  script: echo "deploying $APP_NAME to staging"
-
-deploy:production:
-  stage: deploy
-  script:
-    - echo "deploying $APP_NAME to production"
-    - sleep 2
+  script: echo "never runs"
