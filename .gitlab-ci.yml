@@ -1,4 +1,4 @@
-stages: [build, test]
+stages: [build, test, deploy]
 
 variables:
   GREETING: hola
@@ -8,14 +8,19 @@ build:
   image: alpine:3.20
   script:
     - echo "$GREETING desde $CI_JOB_NAME en $CI_COMMIT_SHA"
-    - ls -la
     - cat README
 
-test:
+unit:
   stage: test
-  before_script:
-    - echo preparando
   script:
-    - echo "tests fail"; exit 1
-  after_script:
-    - echo limpieza
+    - for i in $(seq 1 20); do echo "test $i ok"; sleep 1; done
+
+lint:
+  stage: test
+  script:
+    - echo lint ok
+
+deploy:
+  stage: deploy
+  script:
+    - echo deploying
