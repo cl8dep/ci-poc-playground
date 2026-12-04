@@ -1,0 +1,11 @@
+.build:
+  stage: build
+  cache:
+    key: build-$CI_COMMIT_REF_SLUG
+    paths: [.cache/]
+  script:
+    - mkdir -p dist .cache
+    - echo "$APP built from $CI_COMMIT_SHORT_SHA on $CI_COMMIT_BRANCH" > dist/app.txt
+  artifacts:
+    paths: [dist/]
+    expire_in: 1 week
