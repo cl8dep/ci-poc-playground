@@ -41,7 +41,7 @@ build:node:
   image: node:22-alpine
   script:
     - node --version
-    - node -e 'console.log(JSON.stringify({ ok: true, items: [1, 2, 3] }, null, 2))'
+    - "node -e 'console.log(JSON.stringify({ ok: true, items: [1, 2, 3] }, null, 2))'"
 
 build:python:
   stage: build
